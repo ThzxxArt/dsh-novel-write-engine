@@ -65,3 +65,26 @@ describe('0.2.21 DSH compatibility contract', () => {
     ])
   })
 })
+
+describe('0.2.21: the lockfile records the same host peers', () => {
+  it('keeps pnpm-lock.yaml importers in step with package.json', async () => {
+    // `pnpm install --frozen-lockfile` fails when a peer range changes without
+    // a lockfile refresh, and that is the first step of every CI job. Widening
+    // the host peers in 0.2.21 broke CI exactly this way: the run never started
+    // a test, it died in install. This assertion turns the same mistake into a
+    // local red instead of a dead release.
+    const { parse } = await import('yaml')
+    const lock = parse(readFileSync(join(import.meta.dirname, '..', 'pnpm-lock.yaml'), 'utf8')) as {
+      importers: Record<string, { dependencies?: Record<string, { specifier: string }> }>
+    }
+    const importer = lock.importers['.']
+    expect(importer).toBeDefined()
+    for (const [name, range] of Object.entries(manifest.peerDependencies)) {
+      const entry = importer!.dependencies?.[name]
+      // Some peers are provided by the host and never installed locally; only
+      // the ones the lockfile records are compared.
+      if (entry === undefined) continue
+      expect(`${name}: ${entry.specifier}`, `pnpm-lock.yaml is stale for ${name}`).toBe(`${name}: ${range}`)
+    }
+  })
+})
