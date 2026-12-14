@@ -1,3 +1,24 @@
+## 0.2.21
+
+0.2.21 是 **DSH 兼容适配版**：引擎行为、状态文档、门控与任务书协议与 0.2.20 完全一致（`SCHEMA_VERSION` 仍为 1，面板 `payload_version` 仍为 7）。变的是插件对宿主的声明，以及一处只影响验收脚本的启动竞态。
+
+### Changed
+
+- **`engines.dsh` 从 `>=0.2.1-rc.2 <0.3.0-0` 放宽到 `>=0.2.1-rc.2 <0.4.0-0`**。DSH 0.3.0 起宿主会按这条声明**拒绝安装**不匹配的插件：0.2.20 在 0.3.0-rc.2 上装不上（`installation rejected: Plugin dsh-novel-write-engine@0.2.20 is incompatible with dsh 0.3.0-rc.2`），只能给每个版本单独开 `allow-version` 豁免。现在 0.3.x 直接安装。
+- **五个 peer 依赖接受 `^0.3.0-rc.1`**（`dsh-tools`、三个 `dsh-client-ui-*`、`dsh-skill`），同时保留 `^0.2.x`，所以同一个包在 0.2 与 0.3 两代宿主上都能解析。这些包里插件只用到 `defineTool` 与 `ctx.slots.inject/register`，两个 API 在 0.3.0 中未变（`main`、`sidebar.panellist` 槽位仍在）。
+
+### Fixed
+
+- **真浏览器验收撞上新宿主的首启对话框**：DSH 0.3.0 的 Web 端首次加载会在约 2.5 秒后渲染一个全屏「Preview Notice」模态框，`check:visual` 原来只在固定延时后查一次「Continue 在不在」，抢不到就整轮超时——侧栏条目已经渲染出来，点击却被遮罩吞掉。现在改成「反复关掉当前所有模态框直到没有」并对点击做一次重试，0.3.0 与 0.2.3 两代宿主都能过。
+
+### Compatibility
+
+- 验证矩阵（命令与证据见 [docs/0.2.21-dsh-compat.md](docs/0.2.21-dsh-compat.md)）：
+  - **DSH 0.2.3-alpha.2**（本机安装版）：`check:host` 通过，`check:visual` 13 张截图通过。
+  - **DSH 0.2.3-alpha.4**（0.2.3 线破坏性改动最多的一版）：`check:host` 通过。
+  - **DSH 0.3.0-rc.2**（npm `latest`）：`check:host` 通过（挂载、面板 401→200、预设、headless 调用 `novel_init`、卸载），`check:visual` 13 张截图通过。
+- 插件不改任何工具名、工具参数、门控、状态文档或面板协议；0.2.20 的项目与配置不需要迁移。
+
 ## 0.2.20
 
 0.2.20 修的是「引擎说的和引擎做的不是一回事」：任务书超过宿主 8,192 码点会被从中间剪掉、读模型在 600 章规模上慢十几倍、门禁把「没人判」写成 `pass`、真实稿的合法写法被当成缺陷。仍是 28 工具、13 门控、15 维、150 分制、8 个风格包、8 个台账；`SCHEMA_VERSION` 保持 1。

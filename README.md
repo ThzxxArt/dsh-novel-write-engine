@@ -711,7 +711,9 @@ dsh plugin --profile web add dsh-novel-write-engine@latest
 
 升级后刷新页面、新开会话；面板教程版本随之更新，旧标签页显示“需要刷新”时刷新即可。
 
-最近一版是 0.2.20，升级前要知道五件事：
+**支持的 DSH 版本**：`engines.dsh` 为 `>=0.2.1-rc.2 <0.4.0-0`，实际验证过 0.2.3-alpha.2、0.2.3-alpha.4 与 0.3.0-rc.2（宿主挂载、面板路由、预设、headless 工具调用与真浏览器 13 张截图，证据见 [docs/0.2.21-dsh-compat.md](https://github.com/ThzxxArt/dsh-novel-write-engine/blob/main/docs/0.2.21-dsh-compat.md)）。DSH 0.3.0 起 Web 端首次启动会弹一个「Preview Notice」对话框，面板在它后面照常工作；关掉即可，插件不需要改配置。DSH 0.4 及以后（`>=0.4.0-0`）会被宿主按 `engines.dsh` 拒绝安装，届时升级插件。
+
+最近一版是 0.2.21（DSH 兼容适配版，引擎行为与 0.2.20 一致），0.2.20 的升级须知仍然适用，升级前要知道五件事：
 
 1. **用弯引号的书写必须在 `novel.yaml` 里声明 `quotes: curly`**。0.2.20 起引号口径由项目声明（默认 `ascii`），`curly` 下弯引号与「」合法、半角 `"` 才是违规。一本一直用弯引号/直角引号的书，升级后第一次 P4/P6 就会撞上 `ILLEGAL_QUOTE`——这不是新规则，而是引擎第一次知道你用的是哪套。改法：`novel_amend` 改 `novel.yaml` 的 `quotes`（只在第一章归档前可改）。0.2.19 的书里没有这个键，所以 `patch` 用 `add`：`{"path":"novel.yaml","patch":[{"op":"add","path":"quotes","value":"curly"}],"reason":"本书一直用弯引号"}`；已经有该键时用 `replace`。改完 `novel_status.project.quotes` 会显示 `curly`，不用等到撞门才发现没生效。
 2. **自查缺答不再算 `pass`**。P6 的 13 项自查里 8 项要模型回答；不回答又不豁免时，check 记 `na` + `blocking`，**PG-12 拒绝归档**。补答、用 `self_check_waivers: [{id, reason}]` 说明理由，或项目级 `self_check_required: false` 关掉这条（三选一，都在 `novel_check`/`novel_amend` 里）。
@@ -888,10 +890,11 @@ tests/            # 单测、集成、falsify、e2e
 
 以当前工作树实际跑出的结果为准：
 
-- `corepack pnpm test`：**130 个测试文件全通过**（文件数由 `check:docs` 对着 `tests/**` 与 `src/**` 实测校验；项数、覆盖率与包体大小每跑一次都会变，不写死在文档里，见 [docs/0.2.20-acceptance.md](https://github.com/ThzxxArt/dsh-novel-write-engine/blob/main/docs/0.2.20-acceptance.md) 的门禁表）；
+- `corepack pnpm test`：**131 个测试文件全通过**（文件数由 `check:docs` 对着 `tests/**` 与 `src/**` 实测校验；项数、覆盖率与包体大小每跑一次都会变，不写死在文档里，见 [docs/0.2.20-acceptance.md](https://github.com/ThzxxArt/dsh-novel-write-engine/blob/main/docs/0.2.20-acceptance.md) 的门禁表）；
 - `typecheck`、`lint`、`build`、`test:coverage`、`check:docs`、`check:pack`、`check:artifacts`、`check:install`、`check:host`、`check:crash`、`check:hygiene`、`test:isolated`、`validate:rulepack`、`validate:stylepacks`、`check:scale`、`check:errno`：通过；
 - `check:preset` 需要 `DSH_BUNDLE_ROOT` 指向宿主 bundle 根目录；本机用宿主 checkout 的 `packages/bundle/web-app` 跑通；
 - 视觉：client 与 responsive 测试锁住“页面在宿主裁切盒内可滚、顶栏随内容移动、列表局部滚动、展开卡片跨整行、自查清单 13 行在 390px 不横向溢出”；`check:visual` 需要 Playwright + Chromium，本版真浏览器 **13 张截图**（1280 七个页签 + 390 质量页 + 文风卡 + 自查卡三态）见 [`docs/evidence/0.2.20/`](https://github.com/ThzxxArt/dsh-novel-write-engine/tree/main/docs/evidence/0.2.20)；
+- **DSH 兼容矩阵**：0.2.3-alpha.2、0.2.3-alpha.4、0.3.0-rc.2 三个宿主上 `check:host` 全过，其中首尾两个还跑了 `check:visual`（各 13 张截图）；证据在 [docs/0.2.21-dsh-compat.md](https://github.com/ThzxxArt/dsh-novel-write-engine/blob/main/docs/0.2.21-dsh-compat.md)。
 - 真实模型：**本版没有重新跑**。0.2.20 改的是读模型、门禁口径与规则误报，没有动 P1–P8 的调用协议；上一版的真实模型记录（含 `agnes-3.0-flash` 免费额度 429 的失败披露）仍在 [`docs/0.2.19-acceptance.md`](https://github.com/ThzxxArt/dsh-novel-write-engine/blob/main/docs/0.2.19-acceptance.md) §9。本版哪些项没验证，逐条列在 [`docs/0.2.20-acceptance.md`](https://github.com/ThzxxArt/dsh-novel-write-engine/blob/main/docs/0.2.20-acceptance.md) §3；
 - 0.2.19 新增的 11 个码在真实 57 章稿上实测（只读、逐段统计）：命中段落占比最高的 `DIALOGUE_RUN` 1.42%、`FRAME_REPEAT` 0.88%，全部低于 2% 红线；两个新 blocker 中 `QUOTE_UNBALANCED` 0 命中、`PUNCT_STANDARD` 6 段（0.07%，分布在 4 章）——其中 2 段是真正的半角问号与半角引号，4 段是刻意的半角空格落款，重跑 P6 会被挡住，迁移办法（换成全角空格或顿号）写在 `docs/0.2.19-acceptance.md` §7.3；
 - 覆盖率请在**锁定依赖**的工作树上跑（`pnpm install --frozen-lockfile`）；本机 `node_modules` 漂到 vitest 5 时，V8 分支口径不同会误报未达阈值。

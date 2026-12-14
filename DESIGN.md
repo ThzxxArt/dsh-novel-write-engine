@@ -2,11 +2,11 @@
 
 | 项       | 值                                                                                                       |
 | -------- | -------------------------------------------------------------------------------------------------------- |
-| 插件版本 | `0.2.20`（本版的实施、复审与验收记录见 `CHANGELOG.md` 与 `docs/0.2.20-*.md`）                            |
+| 插件版本 | `0.2.21`（本版是 DSH 兼容适配版，见 `CHANGELOG.md` 与 `docs/0.2.21-dsh-compat.md`）                      |
 | 目标仓库 | `https://github.com/ThzxxArt/dsh-novel-write-engine`                                                     |
 | 协议     | MIT                                                                                                      |
-| 目标宿主 | DeepSeek Harness `>=0.2.1-rc.2 <0.3.0-0`，Node `>=24.9.0`                                                |
-| 验证基线 | DSH `0.2.1-rc.3`、Cordis `4.0.5`、Schemastery `3.18.5`                                                   |
+| 目标宿主 | DeepSeek Harness `>=0.2.1-rc.2 <0.4.0-0`（0.2 与 0.3 两代宿主），Node `>=24.9.0`                              |
+| 验证基线 | 构建对 DSH `0.2.1-rc.3` 的类型包；运行时实测 0.2.3-alpha.2 / 0.2.3-alpha.4 / 0.3.0-rc.2（见 `docs/0.2.21-dsh-compat.md`） |
 | 硬约束   | 不依赖 Python、不做数据库、除正文外全部 YAML/JSON、**运行时不依赖任何外部技能文件**、**测试覆盖率 ≥90%** |
 
 ---
@@ -495,10 +495,10 @@ dsh-novel-write-engine/
     },
     "bundle": { "patch": ["./cordis.patch.yml", "./presets/novel-write-engine.patch.yml"] },
   },
-  "engines": { "dsh": ">=0.2.1-rc.2 <0.3.0-0", "node": ">=24.9.0" },
+  "engines": { "dsh": ">=0.2.1-rc.2 <0.4.0-0", "node": ">=24.9.0" },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.0.5",
-    "@deepseek-ai/dsh-tools": "0.2.1-rc.3",
+    "@deepseek-ai/dsh-tools": "^0.2.1-rc.1 || ^0.3.0-rc.1",
     "@deepseek-ai/schemastery": "~3.18.5",
   },
   "dependencies": { "yaml": "^2.6.0" },

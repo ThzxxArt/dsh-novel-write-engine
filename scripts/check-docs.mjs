@@ -83,6 +83,46 @@ check(
   `README.md does not say the latest version is ${manifest.version}`,
 )
 
+// 0b. 0.2.21 DSH compatibility: the manifest decides whether the host installs
+// the plugin at all, and the README tells the user which hosts are supported.
+// They must name the same range, and the range must actually admit the DSH line
+// the compatibility record was verified against (0.3.x today). A silent return
+// to `<0.3.0-0` made the plugin uninstallable on npm's `latest` for two weeks;
+// this check is what makes that a red build instead.
+const compatReadme = read('README.md')
+const dshRange = manifest.engines?.dsh ?? ''
+check(
+  'compat/engines',
+  dshRange === '>=0.2.1-rc.2 <0.4.0-0',
+  `engines.dsh is "${dshRange}"; verifying a new DSH line means updating this check and docs/0.2.21-dsh-compat.md together`,
+)
+check(
+  'compat/readme',
+  compatReadme.includes(dshRange),
+  `README does not name the supported range ${dshRange}`,
+)
+for (const name of [
+  '@deepseek-ai/dsh-tools',
+  '@deepseek-ai/dsh-client-ui-layout',
+  '@deepseek-ai/dsh-client-ui-renderer',
+  '@deepseek-ai/dsh-client-ui-slots',
+  '@deepseek-ai/dsh-skill',
+]) {
+  check(
+    `compat/peer/${name}`,
+    String(manifest.peerDependencies?.[name] ?? '').includes('^0.3.0-rc.1'),
+    `peer ${name} does not admit DSH 0.3.x: ${manifest.peerDependencies?.[name]}`,
+  )
+}
+const compatDoc = read('docs/0.2.21-dsh-compat.md')
+for (const version of ['0.2.3-alpha.2', '0.2.3-alpha.4', '0.3.0-rc.2']) {
+  check(
+    `compat/verified/${version}`,
+    compatDoc.includes(version),
+    `docs/0.2.21-dsh-compat.md does not record ${version} as verified`,
+  )
+}
+
 // 1. Tool count: one namespace, and the docs agree.
 check('tools', TOOL_NAMES.length === 28, `TOOL_NAMES has ${TOOL_NAMES.length}, expected 28`)
 check('tools/DESIGN', /28 个工具|28 tools/.test(design), 'DESIGN does not mention 28 tools')

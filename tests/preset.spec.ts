@@ -28,7 +28,7 @@ describe('root patch', () => {
     expect(rows[0]).toMatchObject({ id: 'novel-write-engine', name: 'dsh-novel-write-engine' })
   })
 
-  it('declares the host range without admitting the next minor prerelease', () => {
+  it('declares the host range up to the verified line and no further', () => {
     const manifest = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')) as {
       name: string
       version: string
@@ -40,9 +40,14 @@ describe('root patch', () => {
     // invariant is "a real package version", not "the version I saw last time".
     expect(manifest.name).toBe('dsh-novel-write-engine')
     expect(manifest.version).toMatch(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/)
+    // 0.2.21: the upper bound moved from `<0.3.0-0` to `<0.4.0-0` after the
+    // 0.3.0 line was verified on a real host (docs/0.2.21-dsh-compat.md). The
+    // invariant this test protects is unchanged: the range stops before the
+    // first line nobody has run, so a host refuses the install instead of the
+    // plugin failing at runtime. Verifying 0.4 means changing this line again.
     expect(manifest.engines).toEqual({
       node: '>=24.9.0',
-      dsh: '>=0.2.1-rc.2 <0.3.0-0',
+      dsh: '>=0.2.1-rc.2 <0.4.0-0',
     })
   })
 

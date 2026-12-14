@@ -149,17 +149,42 @@ const bootHost = async () => {
 const openPanel = async (page, url) => {
   await page.goto(url, { waitUntil: 'load', timeout: 90_000 })
   await page.waitForTimeout(2500)
-  for (const label of ['Continue', '继续']) {
-    const button = page.getByRole('button', { name: label })
-    if ((await button.count()) > 0) {
-      await button.first().click()
-      break
+  /**
+   * 0.2.21 (DSH 0.3.0): the shell renders a first-run "Preview Notice" dialog a
+   * moment after load, and its full-viewport mask swallows every click aimed at
+   * the sidebar. The old one-shot "is Continue on screen yet" check raced that
+   * mount: when it lost, the entry resolved but the click landed on the mask and
+   * the whole gate timed out. Dismiss whatever modal is present, repeatedly,
+   * until none is left.
+   */
+  const dismissModals = async () => {
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      const open = await page.evaluate(() => {
+        const dialog = document.querySelector('[role="dialog"], [aria-modal="true"]')
+        if (dialog === null) return false
+        const button = [...dialog.querySelectorAll('button')].find((candidate) => !candidate.disabled)
+        if (button === undefined) return true
+        button.click()
+        return true
+      })
+      if (!open) return
+      await page.waitForTimeout(400)
     }
   }
+  await dismissModals()
   await page.waitForTimeout(600)
   const entry = page.getByText('网文工坊', { exact: true })
   check((await entry.count()) > 0, 'the sidebar has no 网文工坊 entry: the client bundle did not mount')
-  if ((await entry.count()) > 0) await entry.first().click()
+  if ((await entry.count()) > 0) {
+    try {
+      await entry.first().click({ timeout: 15_000 })
+    } catch {
+      // A modal mounted between the dismissal and the click; close it and retry
+      // once so a slow shell cannot fail the gate on its own animation.
+      await dismissModals()
+      await entry.first().click({ timeout: 15_000 })
+    }
+  }
   await page.waitForTimeout(2500)
 }
 
