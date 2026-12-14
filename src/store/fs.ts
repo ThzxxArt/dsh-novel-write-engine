@@ -53,10 +53,15 @@ export class FsStore {
    * catches a replaced file, and the TTL caps the window on filesystems that
    * only expose coarse timestamps.
    */
-  private readonly docCache = new Map<
-    string,
-    { size: number; mtimeMs: number; ctimeMs: number; ino: number; cachedAt: number; document: unknown }
-  >()
+  private readonly docCache = new Map<string, { digest: string; parsedAt: number; document: unknown }>()
+
+  /** Parses performed since construction; a diagnostic, not a contract. */
+  private parsedDocs = 0
+
+  /** How many times a document was parsed (cache misses + TTL refreshes). */
+  get docParseCount(): number {
+    return this.parsedDocs
+  }
 
   private readonly docCacheTtlMs: number
 
@@ -244,22 +249,25 @@ export class FsStore {
     relativePath: string,
     kind: K,
   ): Promise<ReturnType<typeof narrow<K>> | null> {
-    const info = await this.stat(relativePath)
-    if (info === null) return null
+    // 0.2.21 follow-up: a cache hit is decided by the file's *bytes*, not by
+    // its metadata. `(size, mtime, ctime, ino)` looked like a content identity
+    // and is not: on Windows CI an external rewrite that restored the mtime and
+    // kept the size matched the key (ctime too), and the stale parse was served
+    // — the exact failure the key was added to prevent. Reading the bytes costs
+    // a few milliseconds for an 803 KB ledger; parsing it costs 183 ms, so the
+    // cache still saves the expensive half.
+    const text = await this.readText(relativePath)
+    if (text === null) return null
+    const digest = sha256(text)
     const cached = this.docCache.get(relativePath)
     let parsed: unknown
     if (
       cached !== undefined &&
-      cached.size === info.size &&
-      cached.mtimeMs === info.mtimeMs &&
-      cached.ctimeMs === info.ctimeMs &&
-      cached.ino === info.ino &&
-      Date.now() - cached.cachedAt < this.docCacheTtlMs
+      cached.digest === digest &&
+      Date.now() - cached.parsedAt < this.docCacheTtlMs
     ) {
       parsed = structuredClone(cached.document)
     } else {
-      const text = await this.readText(relativePath)
-      if (text === null) return null
       try {
         parsed = parseYaml(text) as unknown
       } catch (error) {
@@ -290,12 +298,10 @@ export class FsStore {
       }
       // Cache a copy: the caller owns the graph it receives, so an in-place
       // normalization downstream must not leak into the next reader.
+      this.parsedDocs += 1
       this.docCache.set(relativePath, {
-        size: info.size,
-        mtimeMs: info.mtimeMs,
-        ctimeMs: info.ctimeMs,
-        ino: info.ino,
-        cachedAt: Date.now(),
+        digest,
+        parsedAt: Date.now(),
         document: structuredClone(migrated),
       })
       // Bound the cache generously: a 600-chapter book has 1,200 review/check

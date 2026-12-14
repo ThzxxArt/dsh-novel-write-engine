@@ -128,22 +128,26 @@ describe('0.2.21 review: readDoc never serves a stale parse', () => {
     }
   })
 
-  it('re-reads after the TTL even when the stat key did not change', async () => {
+  it('reuses the parse within the TTL only when the bytes are unchanged', async () => {
+    // 0.2.21 follow-up: the cache is content-addressed now. A hit still reads
+    // the file (that is how it proves the bytes are the ones it parsed), so
+    // the thing that must be reused — and the thing a TTL refresh must redo —
+    // is the *parse*, not the read.
     const root = await temp()
     try {
       const path = join(root, 'state', 'world.yaml')
       await mkdir(join(root, 'state'), { recursive: true })
       await writeFile(path, worldText('甲地'))
       const store = new FsStore(root, { docCacheTtlMs: 5_000 })
-      let reads = 0
-      const readText = store.readText.bind(store)
-      vi.spyOn(store, 'readText').mockImplementation(async (relativePath: string) => {
-        reads += 1
-        return readText(relativePath)
-      })
       await store.readDoc('state/world.yaml', 'world')
+      expect(store.docParseCount).toBe(1)
       await store.readDoc('state/world.yaml', 'world')
-      expect(reads, 'a second read within the TTL must reuse the parse').toBe(1)
+      expect(store.docParseCount, 'unchanged bytes must reuse the parse within the TTL').toBe(1)
+      // A different document with the same length: the parse must not be reused
+      // even though the metadata (size, and a restored mtime) still matches.
+      await writeFile(path, worldText('乙地'))
+      expect((await store.readDoc('state/world.yaml', 'world'))?.abilities).toMatchObject([{ name: '乙地' }])
+      expect(store.docParseCount).toBe(2)
       vi.useFakeTimers({ toFake: ['Date'] })
       try {
         vi.setSystemTime(Date.now() + 5_001)
@@ -151,7 +155,7 @@ describe('0.2.21 review: readDoc never serves a stale parse', () => {
       } finally {
         vi.useRealTimers()
       }
-      expect(reads, 'the TTL must force a re-read even with an unchanged stat key').toBe(2)
+      expect(store.docParseCount, 'the TTL must force a re-parse with unchanged bytes').toBe(3)
     } finally {
       await rm(root, { recursive: true, force: true })
     }
