@@ -9,14 +9,13 @@
 
 ### Fixed
 
+- **解析缓存改为按内容判定**：`readDoc` 的缓存原来按 `(size, mtime, ctime, ino)` 命中。Windows CI 上「同长度、恢复 mtime」的外部改写连 ctime/ino 都没有区分开，旧解析被原样返回——正是那个键要防的事。现在按文件字节的 sha256 命中：命中时仍读一次文件（毫秒级），只是不重新解析（600 章时间线解析 183ms）。新增 `FsStore.docParseCount` 供诊断。
+- **`pnpm-lock.yaml` 随 peer 范围一并刷新**：放宽五个宿主 peer 后 lockfile 还记着旧 specifier，CI 第一步 `pnpm install --frozen-lockfile` 就失败，一个测试都没跑。新增断言把 importer 的 specifier 与 `package.json` 对上，漂移会先在本机变红。
 - **真浏览器验收撞上新宿主的首启对话框**：DSH 0.3.0 的 Web 端首次加载会在约 2.5 秒后渲染一个全屏「Preview Notice」模态框，`check:visual` 原来只在固定延时后查一次「Continue 在不在」，抢不到就整轮超时——侧栏条目已经渲染出来，点击却被遮罩吞掉。现在改成「反复关掉当前所有模态框直到没有」并对点击做一次重试，0.3.0 与 0.2.3 两代宿主都能过。
 
 ### Compatibility
 
 - 验证矩阵（命令与证据见 [docs/0.2.21-dsh-compat.md](docs/0.2.21-dsh-compat.md)）：
-
-- **解析缓存改为按内容判定**：`readDoc` 的缓存原来按 `(size, mtime, ctime, ino)` 命中。Windows CI 上「同长度、恢复 mtime」的外部改写连 ctime/ino 都没有区分开，旧解析被原样返回——正是那个键要防的事。现在按文件字节的 sha256 命中：命中时仍读一次文件（毫秒级），只是不重新解析（600 章时间线解析 183ms）。新增 `FsStore.docParseCount` 供诊断。
-- **`pnpm-lock.yaml` 随 peer 范围一并刷新**：放宽五个宿主 peer 后 lockfile 还记着旧 specifier，CI 第一步 `pnpm install --frozen-lockfile` 就失败，一个测试都没跑。新增断言把 importer 的 specifier 与 `package.json` 对上，漂移会先在本机变红。
 
   - **DSH 0.2.3-alpha.2**（本机安装版）：`check:host` 通过，`check:visual` 13 张截图通过。
   - **DSH 0.2.3-alpha.4**（0.2.3 线破坏性改动最多的一版）：`check:host` 通过。
